@@ -338,4 +338,56 @@ actions.ejbApply=async()=>{const rows=window._ejb||[],pick=[...document.querySel
     t.eid=t.eid||i.eid;t.mobile=t.mobile||i.mobile;
     try{const m=await storeFile(r.file,'Ejari '+r.unit);(t.files=t.files||[]).push(m);ok++}catch(e){fail++;console.error(e)}}
   closeModal();save();toast(`${ok} Ejari certificate${ok===1?'':'s'} linked${fail?' ('+fail+' file upload failed)':''}`,fail?'err':'ok');refresh()};
+
+/* ---------------- renewal offer letter (cheques + amount auto-filled from the tenancy end date) ---------------- */
+const rnPlan=(annual,n,start)=>{const base=r2(annual/n);return Array.from({length:n},(_,k)=>({date:addMonths(start,Math.round(k*12/n)),amt:k===n-1?r2(annual-base*(n-1)):base}))};
+function rnPreview(f){const n=+f.n.value||1,a=+f.annual.value||0,st=f.start.value;const pl=rnPlan(a,n,st);
+  document.getElementById('rnPlan').innerHTML=`<table class="tbl"><thead><tr><th>Cheque</th><th>Date</th><th class="num">Amount (AED)</th></tr></thead><tbody>${pl.map((p,i)=>`<tr><td>${i+1} of ${n}</td><td>${fd(p.date)}</td><td class="num">${money(p.amt,2)}</td></tr>`).join('')}</tbody></table>`}
+actions.renewLetter=d=>{const t=tenById(d.id);if(!t)return;const no=t.units.join('+'),st=addDays(t.end,1),n0=Math.min(4,Math.max(1,(t.cheques&&t.cheques.length)||4));
+  modal({wide:1,title:`Renewal letter - ${esc(bshort(t.building))} ${esc(no)}`,body:`<form data-form="renewLetter" id="rnForm"><input type="hidden" name="id" value="${t.id}">
+  <p><b>${esc(t.tenant)}</b><br><span class="muted">Current contract ends ${fd(t.end)} · current rent ${aed(t.annual)}</span></p>
+  <div class="fg"><label>Letter date<input type="date" name="date" value="${TODAY}" required></label>
+  <label>New contract starts<input type="date" name="start" value="${st}" required></label>
+  <label>Annual rent (AED)<input type="number" name="annual" value="${t.annual}" step="0.01" min="0" required></label>
+  <label>Number of cheques<select name="n">${[1,2,3,4,6,12].map(k=>`<option ${k===n0?'selected':''}>${k}</option>`).join('')}</select></label>
+  <label>Please reply by<input type="date" name="reply" value="${(()=>{const r=addDays(t.end,-60);return r<TODAY?addDays(TODAY,7):r})()}" required></label></div>
+  <div id="rnPlan" style="margin:10px 0"></div>
+  <div class="row end"><button type="button" class="btn" data-act="closeModal">Cancel</button><button class="btn primary">Create letter PDF</button></div></form>`});
+  const f=document.getElementById('rnForm').elements;['n','annual','start'].forEach(k=>f[k].addEventListener('input',()=>rnPreview(f)));rnPreview(f)};
+forms.renewLetter=async f=>{
+  const t=tenById(f.get('id'));const btn=document.querySelector('#modal button.primary');if(btn){btn.disabled=true;btn.textContent='Creating...'}
+  try{await jsp();const annual=+f.get('annual'),n=+f.get('n'),start=f.get('start'),c={t,date:f.get('date')||TODAY,start,annual,n,reply:f.get('reply'),plan:rnPlan(annual,n,start)};
+    const blob=await buildRenewLetter(c);(t.notices=t.notices||[]).push({date:c.date,type:'renewal-offer'});save();
+    const name=`Renewal-offer_${bshort(t.building)}-${t.units.join('+')}_${c.date}.pdf`.replace(/\s+/g,'');
+    window._contract={blob,name,c:{tenant:t.tenant,mobile:t.mobile,b:t.building,unit:t.units.join('+')},msg:'Dear '+t.tenant+', please find attached the renewal offer for your tenancy of '+bshort(t.building)+' '+t.units.join('+')+'. Kindly confirm by '+longD(c.reply)+'.'};
+    const url=URL.createObjectURL(blob);
+    modal({wide:1,title:'Letter ready',body:`<div class="split"><iframe src="${url}"></iframe><div><p class="muted">Dated, signed and stamped. Send it straight to the tenant:</p><div class="dact"><button class="btn primary" data-act="contractShare">Send on WhatsApp</button><a class="btn" href="${url}" download="${name}">Download PDF</a><button class="btn" data-act="closeModal">Done</button></div></div></div>`});
+  }catch(e){console.error(e);toast(e.message||'Could not create the letter','err');if(btn){btn.disabled=false;btn.textContent='Create letter PDF'}}};
+async function buildRenewLetter({t,date,start,annual,n,reply,plan}){
+  const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'a4'}),W=595.28,H=841.89,M=62,CW=W-2*M,A=window.NOTICE_ASSETS;
+  const INK=[22,32,46],SL=[15,42,58],MUT=[100,110,122];let y=64;
+  doc.setFont('helvetica','bold').setFontSize(15).setTextColor(...SL).text('THANI AL THANI',M,y);doc.setFont('helvetica','normal').setFontSize(8).setTextColor(...MUT).text('REAL ESTATE MANAGEMENT  |  DUBAI',M,y+12);
+  doc.setFontSize(8.5).text(LL.email+'  |  '+LL.phone,W-M,y+12,{align:'right'});doc.setDrawColor(210,216,224).setLineWidth(.8).line(M,y+22,W-M,y+22);y+=58;
+  const P=(s,o={})=>{doc.setFont('helvetica',o.b?'bold':'normal').setFontSize(o.sz||10.5).setTextColor(...INK);const ls=doc.splitTextToSize(asc(s),CW-(o.ind||0));doc.text(ls,M+(o.ind||0),y,{lineHeightFactor:1.5});y+=ls.length*(o.sz||10.5)*1.5+(o.gap??8)};
+  const unit=t.units.join('+'),bn=(unitInfo(t.building,t.units[0])||{}),end=addDays(addMonths(start,12),-1),same=Math.round(annual)===Math.round(t.annual);
+  P('Date: '+longD(date),{gap:14});
+  P('To: '+t.tenant,{b:1,gap:2});P(`${bn.bname||''}, ${bshort(t.building)} - Flat ${unit}`,{gap:2});P('Dubai, United Arab Emirates',{gap:16});
+  P('OFFER TO RENEW TENANCY CONTRACT',{b:1,sz:12.5,gap:4});
+  P([t.ejari&&t.ejari.contractNo?'Ejari contract no. '+t.ejari.contractNo:null,'Current contract ends '+longD(t.end)].filter(Boolean).join('  |  '),{sz:9.5,gap:16});
+  P('Dear '+t.tenant+',',{gap:10});
+  P(`Your tenancy contract for ${bn.ptype&&/shop/i.test(bn.ptype)?'the unit':'the flat'} mentioned above ends on ${longD(t.end)}. The Landlord is pleased to offer you a renewal for one year, from ${longD(start)} to ${longD(end)}, on the following terms:`,{gap:8});
+  P('Annual rent: AED '+money(annual,2)+(same?' (unchanged)':''),{b:1,ind:14,gap:2});
+  P(n===1?'Payment: one cheque for the full amount, dated '+longD(plan[0].date)+'.':`Payment: ${n} cheques, as follows:`,{b:1,ind:14,gap:4});
+  if(n>1)plan.forEach((p,i)=>P(`Cheque ${i+1}: AED ${money(p.amt,2)}  -  dated ${longD(p.date)}`,{ind:30,gap:2}));
+  y+=6;P('All other terms and conditions of the current tenancy contract remain the same.',{gap:8});
+  P(`Kindly confirm your acceptance by ${longD(reply)}, and provide the cheques so that the new contract can be prepared and registered on Ejari before the current one ends.`,{gap:8});
+  P('If you do not wish to renew, please let us know by the same date so that we can arrange the handover of the property.',{gap:8});
+  P('Thank you for being our tenant. We look forward to continuing together.',{gap:20});
+  P('Yours sincerely,',{gap:6});
+  const sy=y;if(D.settings&&D.settings.signImg)doc.addImage(D.settings.signImg,'PNG',M,sy,110,46);
+  doc.addImage(A.stamp,'PNG',M+120,sy-6,80,80);
+  y=sy+90;P(LL.name,{b:1,gap:2});P('Landlord',{sz:9.5,gap:2});
+  doc.setFont('helvetica','normal').setFontSize(8).setTextColor(...MUT).text('Ref: REN-'+date.replace(/-/g,'')+'-'+unit.replace(/\W+/g,''),M,H-40);
+  return doc.output('blob');
+}
 })();
