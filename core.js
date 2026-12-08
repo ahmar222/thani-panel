@@ -286,7 +286,6 @@ function alerts(C){
     const lab=tenLabel(t),dl=daysBetween(T,t.end);
     if(dl<0)add('red',`Contract ended ${-dl} days ago – ${lab}. Renew or end tenancy.`,'#/tenant/'+t.id);
     else if(dl<=60)add('amber',`Contract ends in ${dl} days (${fd(t.end)}) – ${lab}`,'#/tenant/'+t.id);
-    if(t.visaExpiry){const v=daysBetween(T,t.visaExpiry);if(v<0)add('red',`Visa expired ${-v} days ago (${fd(t.visaExpiry)}) – ${t.tenant}`,'#/tenant/'+t.id);else if(v<=60)add('amber',`Visa expires ${fd(t.visaExpiry)} – ${t.tenant}`,'#/tenant/'+t.id)}
     if(t.needsUnit)add('red',`Assign a flat to ${t.tenant} (cheques recorded without flat)`,'#/tenant/'+t.id);
     const bad=t.installments.filter(i=>i.cheque?.status==='bounced');if(bad.length)add('red',`${bad.length} bounced cheque(s) – ${lab}`,'#/tenant/'+t.id);
   });
