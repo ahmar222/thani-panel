@@ -175,6 +175,7 @@ async function buildContract(c){
   T(p1,202,803,dmy(c.date),{size:8});T(p1,474,803,dmy(c.date),{size:8});
   const sg=(p,top)=>{if(sign)p.drawImage(sign,{x:420,y:H-(top+44),width:92,height:38});};
   sg(p1,738);
+  T(p2,202,799,dmy(c.date),{size:8});T(p2,474,799,dmy(c.date),{size:8});sg(p2,734);
   /* page 3: additional terms */
   const wrap=(s,sz,w)=>{const wd=asc(s).split(' '),ls=[];let cur='';wd.forEach(x=>{const t=cur?cur+' '+x:x;if(font.widthOfTextAtSize(t,sz)>w&&cur){ls.push(cur);cur=x}else cur=t});if(cur)ls.push(cur);return ls};
   const B=c.bank||{},tr=`Tenant can do bank transfer to ${B.accNo||''} - ${B.bankName||''} under Landlord name.`;
