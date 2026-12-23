@@ -89,7 +89,7 @@ actions.contractNew=d=>{
   <label>Annual rent (AED)<input type="number" step="0.01" min="0" name="annual" value="${annual}" required></label>
   <label>Security deposit (AED)<input type="number" step="0.01" min="0" name="deposit" value="${dep}"></label>
   <label>Payments per year<select name="n">${[1,2,3,4,6,12].map(k=>`<option ${k==n?'selected':''}>${k}</option>`).join('')}</select></label>
-  <label>Paid by<select name="pay"><option>Cheque</option><option>Bank transfer</option></select></label>
+  <label>First cheque date (if before start)<input type="date" name="first"></label><label>Paid by<select name="pay"><option>Cheque</option><option>Bank transfer</option></select></label>
   <label>Late / returned cheque penalty (AED)<input type="number" name="penalty" value="${S.penalty||5000}"></label>
   <label>Contract no.<input name="no" value="${nextNo()}"></label>
   <label>Contract date<input type="date" name="date" value="${TODAY}"></label></div>
@@ -107,13 +107,13 @@ function loadPdfLib(){if(window.PDFLib)return Promise.resolve();return _pl||(_pl
 const jsp=()=>window.loadJsPdf?window.loadJsPdf():Promise.reject(new Error('PDF library missing'));
 
 function schedule(c){const n=c.n,base=r2(c.annual/n),out=[];let sum=0;
-  for(let k=0;k<n;k++){const amt=k===n-1?r2(c.annual-sum):base;sum=r2(sum+amt);out.push({no:k+1,due:addMonths(c.start,Math.round(k*12/n)),amount:amt})}return out}
+  for(let k=0;k<n;k++){const amt=k===n-1?r2(c.annual-sum):base;sum=r2(sum+amt);out.push({no:k+1,due:k===0&&c.first?c.first:addMonths(c.start,Math.round(k*12/n)),amount:amt})}return out}
 
 forms.contractGen=async f=>{
   const g=k=>(f.get(k)||'').trim();
   const c={b:g('b'),unit:g('u'),mode:g('mode'),tenant:g('tenant').toUpperCase(),eid:g('eid'),mobile:g('mobile'),email:g('email'),tlic:g('tlic'),tauth:g('tauth'),
     start:g('start'),end:g('end'),annual:+g('annual')||0,deposit:+g('deposit')||0,n:+g('n')||1,pay:g('pay')||'Cheque',penalty:+g('penalty')||0,no:g('no')||nextNo(),date:g('date')||TODAY,
-    propNo:g('propNo'),ptype:g('ptype'),area:g('area'),dewa:g('dewa'),bname:g('bname'),loc:g('loc'),plot:g('plot'),makani:g('makani'),parking:+g('parking')||0,occ:+g('occ')||5};
+    first:g('first'),propNo:g('propNo'),ptype:g('ptype'),area:g('area'),dewa:g('dewa'),bname:g('bname'),loc:g('loc'),plot:g('plot'),makani:g('makani'),parking:+g('parking')||0,occ:+g('occ')||5};
   c.commercial=/shop|office|commercial/i.test(c.ptype);c.sched=schedule(c);c.bank=window.landlordBank?landlordBank():{};
   if(!c.dewa){toast('Enter the DEWA premises number','err');return}
   {const id=c.b+':'+c.unit;let u=D.units.find(x=>x.id===id);if(!u){u={id,building:c.b,no:c.unit,type:''};D.units.push(u)}u.ej=Object.assign({},u.ej,{dewa:c.dewa})}
