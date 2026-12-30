@@ -20,6 +20,8 @@ actions.penaltyNotice=d=>{
    ${prev.length?`<div class="note amber">A notice was already made for this cheque on ${fd(prev[prev.length-1].date)}.</div>`:''}
    <div class="row end" style="margin-top:12px"><button type="button" class="btn" data-act="closeModal">Cancel</button><button class="btn primary">Create PDF</button></div></form>`})};
 
+actions.noticePick=d=>{const x=CC.ten[d.t],t=tenById(d.t);if(!x||!t)return;
+  modal({small:1,title:'Late payment notice',body:`<p class="muted">Choose the cheque the notice is for.</p><div style="display:grid;gap:8px">${x.insts.map(i=>`<button class="btn" data-act="penaltyNotice" data-t="${t.id}" data-n="${i.no}">#${i.no} · due ${fd(i.due)} · ${aed(i.amount)} · ${i.done?'paid':(i.due<TODAY?'<b class="bad">overdue</b>':'upcoming')}</button>`).join('')}</div>`})};
 forms.notice=async f=>{
   const t=tenById(f.get('t')),i0=findInst(f.get('t'),f.get('n')),i=i0&&Object.assign({},i0,{due:f.get('due')||i0.due}),fine=+f.get('fine')||0,date=f.get('date')||TODAY,days=+f.get('days')||7;
   try{
