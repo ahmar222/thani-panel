@@ -15,12 +15,13 @@ actions.penaltyNotice=d=>{
   modal({small:1,title:'Late payment notice',body:`<form data-form="notice"><input type="hidden" name="t" value="${t.id}"><input type="hidden" name="n" value="${i.no}">
    <p><b>${esc(t.tenant)}</b> · ${esc(bshort(t.building))} ${esc(t.units.join('+'))}<br><span class="muted">Cheque ${esc(i.cheque?.no||'#'+i.no)} · due ${fd(i.due)} · ${i.done?'paid '+(i.paidOn?fd(i.paidOn):'late'):'<b class="bad">unpaid, '+late+' days late</b>'}</span></p>
    <label>Penalty amount to put on the notice (AED)<input type="number" step="0.01" min="0" name="fine" value="${S.penalty||''}" required autofocus></label>
+   <label>Cheque due date on the notice (change if the cheque was dated earlier)<input type="date" name="due" value="${i.due}"></label>
    <div class="fg"><label>Notice date<input type="date" name="date" value="${TODAY}"></label><label>Pay within (days)<input type="number" name="days" value="7" min="1"></label></div>
    ${prev.length?`<div class="note amber">A notice was already made for this cheque on ${fd(prev[prev.length-1].date)}.</div>`:''}
    <div class="row end" style="margin-top:12px"><button type="button" class="btn" data-act="closeModal">Cancel</button><button class="btn primary">Create PDF</button></div></form>`})};
 
 forms.notice=async f=>{
-  const t=tenById(f.get('t')),i=findInst(f.get('t'),f.get('n')),fine=+f.get('fine')||0,date=f.get('date')||TODAY,days=+f.get('days')||7;
+  const t=tenById(f.get('t')),i0=findInst(f.get('t'),f.get('n')),i=i0&&Object.assign({},i0,{due:f.get('due')||i0.due}),fine=+f.get('fine')||0,date=f.get('date')||TODAY,days=+f.get('days')||7;
   try{
     await loadJsPdf();const blob=await buildNotice({t,i,fine,date,days});
     (t.notices=t.notices||[]).push({date,no:i.no,fine,cheque:i.cheque?.no||''});save();
